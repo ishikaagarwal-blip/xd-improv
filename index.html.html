@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>XD Productivity Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#f0ece4; --bg2:#e8e3d8; --card:#faf8f4; --card2:#f2ede4;
+  --border:#ddd8ce; --teal:#0d6e6e; --teal2:#0a5757; --teallight:#e6f4f4;
+  --amber:#c4701a; --amberlight:#fdf3e7; --red:#c0392b; --redlight:#fdecea;
+  --green:#1a7a4a; --greenlight:#e8f5ee; --text:#1c1a17; --text2:#4a4540;
+  --muted:#8a8278; --mono:'JetBrains Mono',monospace; --sans:'Sora',sans-serif;
+  --shadow:0 2px 8px rgba(0,0,0,0.07),0 1px 2px rgba(0,0,0,0.04);
+  --shadow-lg:0 8px 32px rgba(0,0,0,0.12),0 2px 8px rgba(0,0,0,0.07);
+}
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);min-height:100vh;}
+
+/* LOADER */
+#loader{position:fixed;inset:0;background:var(--bg);z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;transition:opacity 0.6s ease;}
+#loader.out{opacity:0;pointer-events:none;}
+.spin{width:44px;height:44px;border:3px solid var(--border);border-top-color:var(--teal);border-radius:50%;animation:spin 0.9s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.load-txt{font-size:12px;color:var(--muted);font-family:var(--mono);letter-spacing:2px;}
+
+/* ERROR */
+#errBox{display:none;margin:28px;background:var(--card);border:1.5px solid var(--red);border-radius:12px;padding:28px 32px;}
+#errBox h3{color:var(--red);font-size:14px;margin-bottom:12px;font-family:var(--mono);}
+#errBox ol{color:var(--text2);font-size:13px;line-height:2.4;padding-left:20px;}
+#errBox code{background:var(--card2);padding:2px 8px;border-radius:5px;font-family:var(--mono);font-size:11px;color:var(--teal);}
+
+/* HEADER */
+.hdr{background:var(--teal);color:#fff;padding:0 32px;height:62px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:200;box-shadow:0 2px 12px rgba(13,110,110,0.35);}
+.hdr-left{display:flex;align-items:center;gap:12px;}
+.hdr-icon{width:34px;height:34px;background:rgba(255,255,255,0.15);border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:18px;}
+.hdr-title{font-size:15px;font-weight:700;letter-spacing:0.3px;}
+.hdr-title span{opacity:0.6;font-weight:400;font-size:13px;margin-left:6px;}
+.hdr-right{display:flex;align-items:center;gap:14px;}
+.hdr-meta{font-family:var(--mono);font-size:10px;opacity:0.65;text-align:right;line-height:1.9;}
+.live-badge{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,0.14);border-radius:20px;padding:5px 12px;font-size:11px;font-weight:600;}
+.live-dot{width:7px;height:7px;background:#4ade80;border-radius:50%;animation:blink 1.5s infinite;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0.3}}
+.refresh-btn{background:rgba(255,255,255,0.14);border:none;color:#fff;cursor:pointer;padding:7px 15px;border-radius:20px;font-size:11px;font-family:var(--sans);font-weight:600;transition:background 0.2s;}
+.refresh-btn:hover{background:rgba(255,255,255,0.28);}
+
+/* MAIN */
+.main{padding:22px 28px;max-width:1700px;margin:0 auto;}
+
+/* TOOLBAR */
+.toolbar{display:flex;align-items:center;gap:10px;margin-bottom:18px;flex-wrap:wrap;}
+.srch{display:flex;align-items:center;gap:8px;background:var(--card);border:1.5px solid var(--border);border-radius:8px;padding:7px 13px;flex:1;min-width:180px;max-width:260px;transition:border-color 0.2s;}
+.srch:focus-within{border-color:var(--teal);}
+.srch svg{color:var(--muted);flex-shrink:0;}
+.srch input{border:none;background:transparent;font-family:var(--sans);font-size:13px;color:var(--text);outline:none;width:100%;}
+.srch input::placeholder{color:var(--muted);}
+.fgrp{display:flex;gap:5px;}
+.fb{padding:7px 13px;border-radius:8px;border:1.5px solid var(--border);background:var(--card);color:var(--text2);font-size:12px;font-family:var(--sans);font-weight:600;cursor:pointer;transition:all 0.18s;}
+.fb.on{background:var(--teal);color:#fff;border-color:var(--teal);}
+.fb:hover:not(.on){border-color:var(--teal);color:var(--teal);}
+.vtog{display:flex;background:var(--card2);border-radius:8px;border:1.5px solid var(--border);overflow:hidden;}
+.vb{padding:7px 16px;border:none;background:transparent;cursor:pointer;font-size:12px;font-family:var(--sans);font-weight:600;color:var(--muted);transition:all 0.18s;}
+.vb.on{background:var(--teal);color:#fff;}
+.dsel{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--muted);}
+.dsel select{border:1.5px solid var(--border);background:var(--card);border-radius:8px;padding:7px 10px;font-size:12px;font-family:var(--sans);color:var(--text);outline:none;cursor:pointer;}
+.dsel select:focus{border-color:var(--teal);}
+.sortlbl{font-size:10px;color:var(--muted);font-family:var(--mono);margin-left:auto;letter-spacing:0.5px;}
+
+/* KPI STRIP */
+.ks{display:grid;grid-template-columns:repeat(6,1fr);gap:13px;margin-bottom:18px;}
+.kp{background:var(--card);border-radius:12px;padding:17px 19px;border:1.5px solid var(--border);position:relative;overflow:hidden;box-shadow:var(--shadow);transition:transform 0.2s,box-shadow 0.2s;}
+.kp:hover{transform:translateY(-2px);box-shadow:var(--shadow-lg);}
+.kp-ac{position:absolute;top:0;left:0;right:0;height:3px;border-radius:12px 12px 0 0;}
+.kp-lbl{font-size:9.5px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);font-family:var(--mono);margin-bottom:9px;}
+.kp-val{font-family:var(--mono);font-size:30px;font-weight:700;line-height:1;color:var(--text);}
+.kp-val.tl{color:var(--teal);}
+.kp-val.gr{color:var(--green);}
+.kp-val.rd{color:var(--red);}
+.kp-val.am{color:var(--amber);}
+.kp-sub{font-size:11px;color:var(--muted);margin-top:5px;}
+.kbadge{display:inline-flex;align-items:center;padding:3px 9px;border-radius:99px;font-size:10px;font-family:var(--mono);font-weight:700;margin-top:7px;}
+.kg{background:var(--greenlight);color:var(--green);}
+.kr{background:var(--redlight);color:var(--red);}
+.ko{background:var(--amberlight);color:var(--amber);}
+.kt{background:var(--teallight);color:var(--teal);}
+
+/* GRIDS */
+.row{display:grid;gap:14px;margin-bottom:14px;}
+.c2{grid-template-columns:1.7fr 1fr;}
+.c3{grid-template-columns:1fr 1fr 1fr;}
+
+/* PANELS */
+.panel{background:var(--card);border-radius:12px;border:1.5px solid var(--border);padding:20px;box-shadow:var(--shadow);}
+.pt{font-size:9.5px;letter-spacing:2px;text-transform:uppercase;color:var(--muted);font-family:var(--mono);margin-bottom:16px;display:flex;align-items:center;gap:10px;}
+.pt::after{content:'';flex:1;height:1px;background:var(--border);}
+.pt-acts{display:flex;gap:5px;}
+.pab{padding:3px 10px;border-radius:6px;border:1.5px solid var(--border);background:var(--card2);font-size:10px;font-family:var(--mono);cursor:pointer;color:var(--text2);transition:all 0.15s;}
+.pab.on{background:var(--teal);color:#fff;border-color:var(--teal);}
+.pab:hover:not(.on){border-color:var(--teal);}
+
+canvas{max-height:240px;}
+
+/* DONUT */
+.dc-wrap{position:relative;height:200px;display:flex;align-items:center;justify-content:center;}
+.dc-ctr{position:absolute;text-align:center;pointer-events:none;}
+.dc-big{font-family:var(--mono);font-size:30px;font-weight:700;color:var(--teal);}
+.dc-sm{font-size:11px;color:var(--muted);margin-top:2px;}
+.dc-leg{display:flex;gap:14px;justify-content:center;margin-top:11px;font-size:11px;font-family:var(--mono);}
+
+/* MINI */
+.ml{display:flex;flex-direction:column;}
+.mi{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border);font-size:12.5px;}
+.mi:last-child{border-bottom:none;}
+.mi-l{color:var(--text2);}
+.mi-v{font-family:var(--mono);font-size:12px;font-weight:500;}
+.mi-v.g{color:var(--green);}
+.mi-v.r{color:var(--red);}
+.mi-v.o{color:var(--amber);}
+.mi-v.t{color:var(--teal);}
+
+/* TABLE */
+.tw{overflow-x:auto;}
+table{width:100%;border-collapse:collapse;font-size:13px;}
+thead{position:sticky;top:0;z-index:10;}
+th{text-align:left;padding:10px 14px;font-family:var(--mono);font-size:9px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);background:var(--card2);border-bottom:2px solid var(--border);white-space:nowrap;cursor:pointer;user-select:none;transition:color 0.15s;}
+th:hover{color:var(--teal);}
+th.srt{color:var(--teal);}
+th.r{text-align:right;}
+td{padding:10px 14px;border-bottom:1px solid var(--border);vertical-align:middle;}
+td.r{text-align:right;font-family:var(--mono);font-size:12px;}
+tr:hover td{background:var(--bg2);cursor:pointer;}
+tr.sel td{background:var(--teallight)!important;}
+.bwrap{display:flex;align-items:center;gap:8px;}
+.bbg{flex:1;height:6px;background:var(--border);border-radius:4px;overflow:hidden;}
+.bfill{height:100%;border-radius:4px;transition:width 0.5s ease;}
+.bval{font-family:var(--mono);font-size:11px;min-width:48px;text-align:right;font-weight:600;}
+.pill{display:inline-block;padding:3px 10px;border-radius:99px;font-size:10px;font-family:var(--mono);font-weight:700;}
+.pg{background:var(--greenlight);color:var(--green);}
+.po{background:var(--amberlight);color:var(--amber);}
+.pr{background:var(--redlight);color:var(--red);}
+
+/* DRILL PANEL */
+#drillPanel{position:fixed;top:0;right:-480px;width:460px;height:100vh;background:var(--card);border-left:2px solid var(--border);box-shadow:-8px 0 32px rgba(0,0,0,0.13);z-index:300;transition:right 0.35s cubic-bezier(0.4,0,0.2,1);display:flex;flex-direction:column;overflow:hidden;}
+#drillPanel.open{right:0;}
+.dh{background:var(--teal);color:#fff;padding:18px 22px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;}
+.dh-nm{font-size:16px;font-weight:700;}
+.dh-sb{font-size:11px;opacity:0.7;margin-top:3px;}
+.dh-x{background:rgba(255,255,255,0.18);border:none;color:#fff;cursor:pointer;width:32px;height:32px;border-radius:8px;font-size:18px;display:flex;align-items:center;justify-content:center;transition:background 0.15s;}
+.dh-x:hover{background:rgba(255,255,255,0.35);}
+.db{padding:20px;overflow-y:auto;flex:1;}
+.dkpis{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:18px;}
+.dk{background:var(--card2);border:1.5px solid var(--border);border-radius:10px;padding:13px 15px;}
+.dk-l{font-size:9px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);font-family:var(--mono);margin-bottom:5px;}
+.dk-v{font-family:var(--mono);font-size:22px;font-weight:700;}
+.dk-v.g{color:var(--green);}
+.dk-v.r{color:var(--red);}
+.dk-v.t{color:var(--teal);}
+.dk-v.o{color:var(--amber);}
+.dlbl{font-family:var(--mono);font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:10px;margin-top:4px;}
+#drillChart{max-height:180px!important;margin-bottom:18px;}
+.dbars{display:flex;flex-direction:column;gap:7px;}
+.dbi{display:flex;align-items:center;gap:9px;font-size:12px;}
+.dbi-l{width:72px;color:var(--text2);font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:var(--mono);}
+.dbi-bg{flex:1;height:7px;background:var(--border);border-radius:4px;overflow:hidden;}
+.dbi-fill{height:100%;border-radius:4px;}
+.dbi-v{font-family:var(--mono);font-size:10px;min-width:60px;text-align:right;color:var(--teal);}
+
+/* OVERLAY */
+#overlay{position:fixed;inset:0;background:rgba(0,0,0,0.28);z-index:250;opacity:0;pointer-events:none;transition:opacity 0.3s;}
+#overlay.show{opacity:1;pointer-events:all;}
+
+/* ANIMATIONS */
+@keyframes fadeUp{from{opacity:0;transform:translateY(14px);}to{opacity:1;transform:translateY(0);}}
+.kp{animation:fadeUp 0.4s ease both;}
+.kp:nth-child(1){animation-delay:.05s}.kp:nth-child(2){animation-delay:.1s}
+.kp:nth-child(3){animation-delay:.15s}.kp:nth-child(4){animation-delay:.2s}
+.kp:nth-child(5){animation-delay:.25s}.kp:nth-child(6){animation-delay:.3s}
+.panel{animation:fadeUp 0.4s ease both;}
+
+::-webkit-scrollbar{width:5px;height:5px;}
+::-webkit-scrollbar-track{background:var(--bg2);}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+::-webkit-scrollbar-thumb:hover{background:var(--muted);}
+
+@media(max-width:1200px){.ks{grid-template-columns:repeat(3,1fr);}.row.c2,.row.c3{grid-template-columns:1fr;}#drillPanel{width:100%;right:-100%;}}
+@media(max-width:700px){.ks{grid-template-columns:repeat(2,1fr);}.main{padding:12px;}.hdr{padding:0 14px;}.toolbar{gap:7px;}}
+</style>
+</head>
+<body>
+
+<div id="loader"><div class="spin"></div><div class="load-txt">FETCHING LIVE SHEET DATA…</div></div>
+
+<div id="errBox">
+  <h3>⚠ SHEET NOT PUBLICLY ACCESSIBLE</h3>
+  <ol>
+    <li>Open your Google Sheet → click <code>Share</code> (top-right)</li>
+    <li>Under "General access" → set to <code>Anyone with the link</code></li>
+    <li>Role: <code>Viewer</code> → click <code>Done</code></li>
+    <li>Reload this page — dashboard auto-populates ✓</li>
+  </ol>
+</div>
+
+<div class="hdr">
+  <div class="hdr-left">
+    <div class="hdr-icon">📦</div>
+    <div><div class="hdr-title">Cross Dock Productivity <span>/ Operations Dashboard</span></div></div>
+  </div>
+  <div class="hdr-right">
+    <div class="live-badge"><div class="live-dot"></div> LIVE</div>
+    <div class="hdr-meta" id="hdrMeta">Loading…</div>
+    <button class="refresh-btn" onclick="reloadData()">↻ Refresh</button>
+  </div>
+</div>
+
+<div id="dashboard" style="display:none">
+<div class="main">
+
+  <div class="toolbar">
+    <div class="srch">
+      <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+      <input type="text" id="srchInp" placeholder="Search DC…" oninput="applyFilters()">
+    </div>
+    <div class="fgrp">
+      <button class="fb on" data-s="all" onclick="setSF(this)">All DCs</button>
+      <button class="fb" data-s="g" onclick="setSF(this)">✓ On Target</button>
+      <button class="fb" data-s="o" onclick="setSF(this)">~ Near</button>
+      <button class="fb" data-s="r" onclick="setSF(this)">✗ Below</button>
+    </div>
+    <div class="vtog">
+      <button class="vb on" data-v="mtd" onclick="setView(this)">MTD</button>
+      <button class="vb" data-v="dod" onclick="setView(this)">DOD</button>
+    </div>
+    <div class="dsel">
+      Show last
+      <select id="dsel" onchange="updateTrend()">
+        <option value="7">7 days</option>
+        <option value="14">14 days</option>
+        <option value="all" selected>All days</option>
+      </select>
+    </div>
+    <span class="sortlbl" id="srtlbl">CLICK COLUMN HEADER TO SORT TABLE</span>
+  </div>
+
+  <!-- KPIs -->
+  <div class="ks">
+    <div class="kp"><div class="kp-ac" style="background:var(--teal)"></div><div class="kp-lbl">Network MTD Prod.</div><div class="kp-val tl" id="kNMTD">—</div><div class="kp-sub">pcs / person (MTD avg)</div><span class="kbadge" id="kNMTDB"></span></div>
+    <div class="kp"><div class="kp-ac" style="background:var(--amber)"></div><div class="kp-lbl">Target Productivity</div><div class="kp-val am" id="kTgt">—</div><div class="kp-sub">pcs / person</div><span class="kbadge" id="kTgtB"></span></div>
+    <div class="kp"><div class="kp-ac" style="background:#6366f1"></div><div class="kp-lbl">DOD Prod. (Latest)</div><div class="kp-val tl" id="kDOD">—</div><div class="kp-sub" id="kDODd">—</div><span class="kbadge" id="kDODB"></span></div>
+    <div class="kp"><div class="kp-ac" style="background:var(--teal)"></div><div class="kp-lbl">Volume (Latest Day)</div><div class="kp-val tl" id="kVol">—</div><div class="kp-sub" id="kVold">—</div><span class="kbadge kt" id="kVolB"></span></div>
+    <div class="kp"><div class="kp-ac" style="background:var(--green)"></div><div class="kp-lbl">DCs On Target</div><div class="kp-val gr" id="kAbv">—</div><div class="kp-sub">out of <span id="kTot">—</span> DCs (MTD)</div><span class="kbadge kg" id="kAbvB"></span></div>
+    <div class="kp"><div class="kp-ac" style="background:var(--red)"></div><div class="kp-lbl">DCs Below Target</div><div class="kp-val rd" id="kBlw">—</div><div class="kp-sub">need attention (MTD)</div><span class="kbadge kr" id="kBlwB"></span></div>
+  </div>
+
+  <!-- ROW 1 -->
+  <div class="row c2">
+    <div class="panel">
+      <div class="pt">Network Productivity Trend
+        <div class="pt-acts">
+          <button class="pab on" id="tDOD" onclick="togLine('dod')">DOD</button>
+          <button class="pab on" id="tMTD" onclick="togLine('mtd')">MTD</button>
+          <button class="pab on" id="tTGT" onclick="togLine('tgt')">Target</button>
+        </div>
+      </div>
+      <canvas id="trendChart"></canvas>
+    </div>
+    <div class="panel">
+      <div class="pt">Achievement Distribution</div>
+      <div class="dc-wrap"><canvas id="donutChart" style="max-height:200px"></canvas>
+        <div class="dc-ctr"><div class="dc-big" id="donutLbl">—</div><div class="dc-sm">MTD Ach.</div></div>
+      </div>
+      <div class="dc-leg">
+        <span style="color:var(--green)">■ On target (<span id="lgA">—</span>)</span>
+        <span style="color:var(--amber)">■ Near (<span id="lgN">—</span>)</span>
+        <span style="color:var(--red)">■ Below (<span id="lgB">—</span>)</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ROW 2 -->
+  <div class="row c3">
+    <div class="panel"><div class="pt">Daily Network Volume</div><canvas id="volChart"></canvas></div>
+    <div class="panel"><div class="pt">Top 5 — MTD Achievement</div><canvas id="topChart"></canvas></div>
+    <div class="panel"><div class="pt">Network Snapshot</div><div class="ml" id="hlth"></div></div>
+  </div>
+
+  <!-- TABLE -->
+  <div class="panel" style="margin-bottom:14px">
+    <div class="pt">DC-Wise Breakdown <span style="font-size:9px;color:var(--teal);margin-left:4px;font-family:var(--mono)">← CLICK ROW FOR DRILL-DOWN</span></div>
+    <div class="tw"><table><thead><tr id="th"></tr></thead><tbody id="tb"></tbody></table></div>
+    <div id="noRes" style="display:none;text-align:center;padding:28px;color:var(--muted);font-family:var(--mono);font-size:12px;">No DCs match your filter.</div>
+  </div>
+
+  <!-- BAR -->
+  <div class="panel" style="margin-bottom:24px">
+    <div class="pt">All DCs — MTD Productivity vs Target</div>
+    <canvas id="barChart" style="max-height:300px"></canvas>
+  </div>
+
+</div>
+</div>
+
+<div id="overlay" onclick="closeDrill()"></div>
+
+<div id="drillPanel">
+  <div class="dh">
+    <div><div class="dh-nm" id="drNm">—</div><div class="dh-sb" id="drSb">—</div></div>
+    <button class="dh-x" onclick="closeDrill()">✕</button>
+  </div>
+  <div class="db">
+    <div class="dkpis" id="drKPIs"></div>
+    <div class="dlbl">PRODUCTIVITY TREND (DOD)</div>
+    <canvas id="drillChart"></canvas>
+    <div class="dlbl" style="margin-top:14px">DAILY VOLUME</div>
+    <div class="dbars" id="drBars"></div>
+  </div>
+</div>
+
+<script>
+const SHEET_ID='1FKwf5wjLbYgIuSYpkzH3DDZJjzthEU-_zihswhJbEy0',GID='1063229753';
+const CSV=`https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=${GID}`;
+let G={data:null,view:'mtd',sf:'all',sc:'ach',sd:-1,charts:{},dc:null,tv:{dod:true,mtd:true,tgt:true},days:'all'};
+
+function parseCSV(txt){
+  const rows=[],ls=txt.split(/\r?\n/);
+  for(const l of ls){const row=[];let cur='',q=false;
+    for(let i=0;i<l.length;i++){const c=l[i];if(c==='"')q=!q;else if(c===','&&!q){row.push(cur.trim());cur='';}else cur+=c;}
+    row.push(cur.trim());rows.push(row);}
+  return rows;
+}
+const n=v=>{const x=parseFloat(v);return isNaN(x)?null:x;};
+const f=(v,d=1)=>v!=null?v.toFixed(d):'—';
+const fK=v=>v==null?'—':v>=100000?(v/100000).toFixed(2)+'L':v.toLocaleString('en-IN');
+
+function parseSheet(rows){
+  const vH=rows.findIndex(r=>r[0]==='DC Report'&&r[1]==='Target');
+  const dH=rows.findIndex(r=>r[0]==='Daywise Productivity');
+  const mH=rows.findIndex(r=>r[0]==='MTD No');
+  if(vH<0||dH<0||mH<0)return null;
+  const hr=rows[vH],dc=[];
+  for(let j=2;j<hr.length;j++){if(hr[j]&&hr[j]!=='Average'&&!isNaN(Date.parse(hr[j])))dc.push(j);else if(hr[j]==='Average')break;}
+  const dates=dc.map(j=>{const d=new Date(hr[j]);return`${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}`;});
+  function exSec(hi){const out=[];let i=hi+1;
+    while(i<rows.length){const r=rows[i],nm=(r[0]||'').trim();
+      if(!nm){i++;continue;}
+      if(nm==='Daywise Productivity'||nm==='MTD No'||nm==='DOD Prod. Ach%')break;
+      const iN=nm.toLowerCase().startsWith('network')||nm.toLowerCase().startsWith('total');
+      out.push({name:nm,target:n(r[1]),values:dc.map(j=>{const v=n(r[j]);return v===0?null:v;}),iN});
+      i++;}return out;}
+  const vD=exSec(vH),dD=exSec(dH),mD=exSec(mH);
+  const dcs=dD.filter(d=>!d.iN);
+  let li=0;for(let j=0;j<dc.length;j++)if(dcs.some(d=>d.values[j]!=null))li=j;
+  const aDates=dates.slice(0,li+1);
+  const nDOD=dD.find(d=>d.iN),nMTD=mD.find(d=>d.iN),nt=nDOD?.target??468;
+  const dcS=dcs.map(d=>{
+    const v=vD.find(x=>x.name===d.name),dp=dD.find(x=>x.name===d.name),mp=mD.find(x=>x.name===d.name);
+    const tgt=dp?.target??v?.target??null,tod=dp?.values[li]??null,mtd=mp?.values[li]??null,vol=v?.values[li]??null;
+    return{name:d.name,target:tgt,todayDOD:tod,mtdProd:mtd,volToday:vol,
+      achPct:(mtd&&tgt)?mtd/tgt*100:null,
+      dodT:Array.from({length:li+1},(_,i)=>dp?.values[i]??null),
+      mtdT:Array.from({length:li+1},(_,i)=>mp?.values[i]??null),
+      volT:Array.from({length:li+1},(_,i)=>v?.values[i]??null)};
+  });
+  const netD=Array.from({length:li+1},(_,i)=>{const v=nDOD?.values[i];return v&&v!==0?v:null;});
+  const netM=Array.from({length:li+1},(_,i)=>{const v=nMTD?.values[i];return v&&v!==0?v:null;});
+  const totV=Array.from({length:li+1},(_,i)=>dcS.reduce((s,d)=>s+(d.volT[i]??0),0));
+  return{dates:aDates,dcS,netD,netM,nt,totV,last:aDates[aDates.length-1]};
+}
+
+Chart.defaults.color='#8a8278';Chart.defaults.borderColor='#ddd8ce';Chart.defaults.font.family="'Sora',sans-serif";
+function mk(id,cfg){if(G.charts[id])G.charts[id].destroy();G.charts[id]=new Chart(document.getElementById(id),cfg);return G.charts[id];}
+const S=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};
+function setBg(id,t,c){const e=document.getElementById(id);if(!e)return;e.textContent=t;e.className=`kbadge ${c}`;}
+function animV(id,tgt,d=1){const e=document.getElementById(id);if(!e||tgt==null){if(e)e.textContent='—';return;}
+  const s=performance.now(),dur=800,tick=now=>{const p=Math.min((now-s)/dur,1),ea=1-Math.pow(1-p,3);
+    e.textContent=(tgt*ea).toFixed(d);if(p<1)requestAnimationFrame(tick);};requestAnimationFrame(tick);}
+
+function getRng(){
+  const{dates,netD,netM,totV,dcS}=G.data,t=dates.length;
+  const st=G.days==='all'?0:Math.max(0,t-parseInt(G.days));
+  return{dates:dates.slice(st),netD:netD.slice(st),netM:netM.slice(st),totV:totV.slice(st),
+    dc:d=>({dod:d.dodT.slice(st),mtd:d.mtdT.slice(st),vol:d.volT.slice(st)})};
+}
+
+function render(data){
+  G.data=data;
+  const{dates,dcS,netD,netM,nt,totV,last}=data;
+  const N=dcS.length,lD=netD[netD.length-1],lM=netM[netM.length-1];
+  const ach=lM!=null?lM/nt*100:null,tv=totV[totV.length-1];
+  const ab=dcS.filter(d=>d.achPct>=100).length,nr=dcS.filter(d=>d.achPct>=90&&d.achPct<100).length,bl=dcS.filter(d=>d.achPct<90).length;
+  const prev=netM.length>1?netM[netM.length-2]:null,dlt=lM!=null&&prev!=null?lM-prev:null;
+
+  S('hdrMeta',`${dates.length} days tracked | ${N} DCs | Refreshed ${new Date().toLocaleTimeString()}`);
+  animV('kNMTD',lM,1);animV('kTgt',nt,0);animV('kDOD',lD,1);
+  S('kVol',fK(tv));S('kAbv',ab);S('kBlw',bl);S('kTot',N);
+  S('kDODd',`Latest: ${last??'—'}`);S('kVold',`packages (${last??'—'})`);S('kVolB',`${tv?tv.toLocaleString('en-IN'):'—'} pcs`);
+  setBg('kNMTDB',dlt!=null?`${dlt>0?'▲':'▼'} ${Math.abs(dlt).toFixed(1)} vs prev day`:'—',dlt>=0?'kg':'kr');
+  setBg('kTgtB',ach!=null?`${ach.toFixed(1)}% achieved MTD`:'—',ach>=100?'kg':ach>=95?'ko':'kr');
+  setBg('kDODB',lD!=null?`${(lD/nt*100).toFixed(1)}% of target`:'—',lD>=nt?'kg':lD>=nt*0.9?'ko':'kr');
+  setBg('kAbvB',`${N?(ab/N*100).toFixed(0):0}% network green`,'kg');
+  setBg('kBlwB',`${N?(bl/N*100).toFixed(0):0}% underperforming`,'kr');
+  S('donutLbl',ach!=null?`${ach.toFixed(1)}%`:'—');S('lgA',ab);S('lgN',nr);S('lgB',bl);
+
+  const best=dcS.filter(d=>d.achPct).sort((a,b)=>b.achPct-a.achPct)[0];
+  const wrst=dcS.filter(d=>d.achPct).sort((a,b)=>a.achPct-b.achPct)[0];
+  const hv=dcS.filter(d=>d.volToday).sort((a,b)=>b.volToday-a.volToday)[0];
+  const bd=dcS.filter(d=>d.todayDOD).sort((a,b)=>b.todayDOD-a.todayDOD)[0];
+  document.getElementById('hlth').innerHTML=`
+    <div class="mi"><span class="mi-l">🏆 Highest Achiever (MTD)</span><span class="mi-v g">${best?.name} (${f(best?.achPct)}%)</span></div>
+    <div class="mi"><span class="mi-l">⚠ Lowest Achiever (MTD)</span><span class="mi-v r">${wrst?.name} (${f(wrst?.achPct)}%)</span></div>
+    <div class="mi"><span class="mi-l">📦 Highest Volume DC</span><span class="mi-v t">${hv?.name} (${fK(hv?.volToday)} pcs)</span></div>
+    <div class="mi"><span class="mi-l">⚡ Best DOD Today</span><span class="mi-v g">${bd?.name} (${f(bd?.todayDOD)})</span></div>
+    <div class="mi"><span class="mi-l">Network vs Target</span><span class="mi-v ${lM>=nt?'g':'o'}">${lM!=null?((lM-nt>0?'+':'')+f(lM-nt)+' pcs/person'):'—'}</span></div>
+    <div class="mi"><span class="mi-l">MTD Achievement</span><span class="mi-v ${ach>=100?'g':ach>=95?'o':'r'}">${f(ach)}%</span></div>
+    <div class="mi"><span class="mi-l">Days Tracked</span><span class="mi-v t">${dates.length} of 31</span></div>
+    <div class="mi"><span class="mi-l">Active DCs</span><span class="mi-v">${N} Distribution Centres</span></div>
+  `;
+  renderCharts();renderTable();
+}
+
+function renderCharts(){
+  const{dcS,nt}=G.data,R=getRng();
+  const tip={backgroundColor:'#0a5757',titleFont:{family:'JetBrains Mono',size:11},bodyFont:{size:11},padding:10,cornerRadius:8};
+
+  mk('trendChart',{type:'line',data:{labels:R.dates,datasets:[
+    {label:'DOD Productivity',data:R.netD,borderColor:'#0d6e6e',backgroundColor:'rgba(13,110,110,0.09)',borderWidth:2.5,pointRadius:3,pointBackgroundColor:'#0d6e6e',tension:0.35,fill:true,hidden:!G.tv.dod},
+    {label:'MTD Productivity',data:R.netM,borderColor:'#c4701a',borderWidth:2,pointRadius:2,tension:0.35,hidden:!G.tv.mtd},
+    {label:`Target (${nt})`,data:Array(R.dates.length).fill(nt),borderColor:'#1a7a4a',borderWidth:1.5,borderDash:[7,4],pointRadius:0,hidden:!G.tv.tgt}
+  ]},options:{responsive:true,interaction:{mode:'index',intersect:false},
+    plugins:{legend:{position:'top',labels:{boxWidth:12,font:{size:11},padding:14}},tooltip:tip},
+    scales:{y:{grid:{color:'rgba(0,0,0,0.05)'},ticks:{font:{size:10,family:'JetBrains Mono'}}},
+      x:{grid:{display:false},ticks:{font:{size:9},maxRotation:45}}}}});
+
+  const ab=dcS.filter(d=>d.achPct>=100).length,nr=dcS.filter(d=>d.achPct>=90&&d.achPct<100).length,bl=dcS.filter(d=>d.achPct<90).length;
+  mk('donutChart',{type:'doughnut',data:{labels:['On Target','Near','Below'],
+    datasets:[{data:[ab,nr,bl],backgroundColor:['rgba(26,122,74,0.75)','rgba(196,112,26,0.7)','rgba(192,57,43,0.7)'],
+      borderColor:['#1a7a4a','#c4701a','#c0392b'],borderWidth:2,hoverOffset:8}]},
+    options:{cutout:'68%',plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>` ${c.label}: ${c.raw} DCs`},...tip}}}});
+
+  mk('volChart',{type:'bar',data:{labels:R.dates,datasets:[{label:'Total Volume',data:R.totV,
+    backgroundColor:R.dates.map((_,i)=>i===R.dates.length-1?'rgba(13,110,110,0.85)':'rgba(13,110,110,0.3)'),
+    borderColor:'#0d6e6e',borderWidth:1,borderRadius:4}]},
+    options:{responsive:true,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>` ${c.raw.toLocaleString('en-IN')} pcs`},...tip}},
+      scales:{y:{grid:{color:'rgba(0,0,0,0.05)'},ticks:{font:{size:9},callback:v=>(v/1000).toFixed(0)+'K'}},
+        x:{grid:{display:false},ticks:{font:{size:9},maxRotation:45}}}}});
+
+  const t5=[...dcS].filter(d=>d.achPct!=null).sort((a,b)=>b.achPct-a.achPct).slice(0,5);
+  mk('topChart',{type:'bar',data:{labels:t5.map(d=>d.name.replace(' DC','')),datasets:[
+    {label:'MTD Prod.',data:t5.map(d=>d.mtdProd),backgroundColor:'rgba(13,110,110,0.7)',borderColor:'#0d6e6e',borderWidth:1,borderRadius:4},
+    {label:'Target',data:t5.map(d=>d.target),backgroundColor:'rgba(196,112,26,0.35)',borderColor:'#c4701a',borderWidth:1,borderRadius:4}
+  ]},options:{responsive:true,plugins:{legend:{position:'top',labels:{font:{size:10},boxWidth:10}},tooltip:tip},
+    scales:{y:{grid:{color:'rgba(0,0,0,0.05)'},ticks:{font:{size:10}}},x:{grid:{display:false},ticks:{font:{size:9},maxRotation:20}}}}});
+
+  mk('barChart',{type:'bar',data:{labels:dcS.map(d=>d.name.replace(' DC','')),datasets:[
+    {label:'MTD Productivity',data:dcS.map(d=>d.mtdProd),
+      backgroundColor:dcS.map(d=>d.achPct>=100?'rgba(26,122,74,0.7)':d.achPct>=90?'rgba(196,112,26,0.7)':'rgba(192,57,43,0.65)'),
+      borderColor:dcS.map(d=>d.achPct>=100?'#1a7a4a':d.achPct>=90?'#c4701a':'#c0392b'),borderWidth:1.5,borderRadius:4},
+    {label:'Target',data:dcS.map(d=>d.target),type:'line',borderColor:'#0d6e6e',backgroundColor:'transparent',
+      borderWidth:2,borderDash:[5,3],pointRadius:4,pointBackgroundColor:'#0d6e6e',pointHoverRadius:6}
+  ]},options:{responsive:true,interaction:{mode:'index',intersect:false},
+    plugins:{legend:{position:'top',labels:{font:{size:11},boxWidth:12}},tooltip:tip},
+    scales:{y:{grid:{color:'rgba(0,0,0,0.05)'},ticks:{font:{size:10}}},x:{grid:{display:false},ticks:{font:{size:9},maxRotation:40}}}}});
+}
+
+const COLS=[
+  {k:'name',l:'DC Name',r:false},{k:'target',l:'Target',r:true},{k:'todayDOD',l:'DOD Today',r:true},
+  {k:'mtdProd',l:'MTD Prod.',r:true},{k:'volToday',l:'Volume Today',r:true},
+  {k:'ach',l:'MTD Achievement',r:false},{k:'status',l:'Status',r:true}
+];
+
+function renderTable(){
+  const th=document.getElementById('th');th.innerHTML='';
+  COLS.forEach(c=>{const el=document.createElement('th');
+    el.className=(c.r?'r ':'')+( G.sc===c.k?'srt':'');
+    el.innerHTML=c.l+` <span>${G.sc===c.k?(G.sd>0?'↑':'↓'):'↕'}</span>`;
+    el.onclick=()=>sortT(c.k);th.appendChild(el);});
+  applyFilters();
+}
+
+function sortT(col){if(G.sc===col)G.sd*=-1;else{G.sc=col;G.sd=-1;}
+  applyFilters();renderTable();S('srtlbl',`SORTED BY ${col.toUpperCase()} ${G.sd>0?'↑':'↓'}`);}
+
+function applyFilters(){
+  if(!G.data)return;
+  const srch=(document.getElementById('srchInp')?.value||'').toLowerCase();
+  let dcs=[...G.data.dcS];
+  dcs.sort((a,b)=>{
+    let va,vb;if(G.sc==='name')return a.name.localeCompare(b.name)*G.sd;
+    if(G.sc==='ach'){va=a.achPct??-999;vb=b.achPct??-999;}
+    else if(G.sc==='target'){va=a.target??0;vb=b.target??0;}
+    else if(G.sc==='todayDOD'){va=a.todayDOD??0;vb=b.todayDOD??0;}
+    else if(G.sc==='mtdProd'){va=a.mtdProd??0;vb=b.mtdProd??0;}
+    else if(G.sc==='volToday'){va=a.volToday??0;vb=b.volToday??0;}
+    else{va=a.achPct??0;vb=b.achPct??0;}return(va-vb)*G.sd;});
+  const tb=document.getElementById('tb');tb.innerHTML='';let vis=0;
+  dcs.forEach(dc=>{
+    const ach=dc.achPct??0;
+    const sm=G.sf==='all'?true:G.sf==='g'?ach>=100:G.sf==='o'?(ach>=90&&ach<100):ach<90;
+    if(!sm||(!srch||dc.name.toLowerCase().includes(srch))){}else return;
+    if(!sm)return;if(srch&&!dc.name.toLowerCase().includes(srch))return;
+    vis++;
+    const cl=ach>=100?'var(--green)':ach>=90?'var(--amber)':'var(--red)';
+    const pc=ach>=100?'pg':ach>=90?'po':'pr';
+    const st=ach>=100?'ON TARGET':ach>=90?'NEAR':'BELOW';
+    const bw=Math.min(ach/150*100,100).toFixed(1);
+    const tc=dc.todayDOD>=dc.target?'var(--green)':dc.todayDOD>=dc.target*0.9?'var(--amber)':'var(--red)';
+    const tr=document.createElement('tr');tr.dataset.dc=dc.name;
+    tr.innerHTML=`<td style="font-weight:600">${dc.name}</td><td class="r">${dc.target??'—'}</td>
+      <td class="r" style="color:${tc}">${f(dc.todayDOD)}</td><td class="r">${f(dc.mtdProd)}</td>
+      <td class="r">${fK(dc.volToday)}</td>
+      <td><div class="bwrap"><div class="bbg"><div class="bfill" style="width:${bw}%;background:${cl}"></div></div><span class="bval" style="color:${cl}">${f(ach)}%</span></div></td>
+      <td class="r"><span class="pill ${pc}">${st}</span></td>`;
+    tr.onclick=()=>openDrill(dc.name);tb.appendChild(tr);
+  });
+  document.getElementById('noRes').style.display=vis===0?'block':'none';
+}
+
+function setSF(btn){G.sf=btn.dataset.s;document.querySelectorAll('.fb').forEach(b=>b.classList.toggle('on',b===btn));applyFilters();}
+function setView(btn){G.view=btn.dataset.v;document.querySelectorAll('.vb').forEach(b=>b.classList.toggle('on',b===btn));applyFilters();}
+function togLine(k){G.tv[k]=!G.tv[k];const ids={dod:'tDOD',mtd:'tMTD',tgt:'tTGT'};document.getElementById(ids[k]).classList.toggle('on',G.tv[k]);
+  const ds={dod:0,mtd:1,tgt:2}[k];const c=G.charts['trendChart'];if(c){c.data.datasets[ds].hidden=!G.tv[k];c.update();}}
+function updateTrend(){G.days=document.getElementById('dsel').value;if(G.data)renderCharts();}
+
+function openDrill(nm){
+  const dc=G.data?.dcS.find(d=>d.name===nm);if(!dc)return;
+  document.querySelectorAll('#tb tr').forEach(r=>r.classList.toggle('sel',r.dataset.dc===nm));
+  S('drNm',dc.name);const ach=dc.achPct??0;
+  S('drSb',`MTD Achievement: ${f(ach)}% | Target: ${dc.target??'—'} pcs/person`);
+  const tc2=dc.todayDOD>=dc.target?'g':dc.todayDOD>=dc.target*0.9?'o':'r';
+  const mc=ach>=100?'g':ach>=90?'o':'r';
+  document.getElementById('drKPIs').innerHTML=`
+    <div class="dk"><div class="dk-l">MTD Productivity</div><div class="dk-v ${mc}">${f(dc.mtdProd)}</div></div>
+    <div class="dk"><div class="dk-l">Target</div><div class="dk-v t">${dc.target??'—'}</div></div>
+    <div class="dk"><div class="dk-l">DOD Today</div><div class="dk-v ${tc2}">${f(dc.todayDOD)}</div></div>
+    <div class="dk"><div class="dk-l">MTD Achievement</div><div class="dk-v ${mc}">${f(ach)}%</div></div>
+    <div class="dk"><div class="dk-l">Volume Today</div><div class="dk-v t">${fK(dc.volToday)}</div></div>
+    <div class="dk"><div class="dk-l">Status</div><div class="dk-v ${mc}">${ach>=100?'ON TARGET':ach>=90?'NEAR':'BELOW'}</div></div>`;
+  if(G.dc){G.dc.destroy();G.dc=null;}
+  G.dc=new Chart(document.getElementById('drillChart'),{type:'line',data:{labels:G.data.dates,datasets:[
+    {label:'DOD',data:dc.dodT,borderColor:'#0d6e6e',backgroundColor:'rgba(13,110,110,0.1)',borderWidth:2,pointRadius:3,tension:0.3,fill:true},
+    {label:'Target',data:Array(G.data.dates.length).fill(dc.target),borderColor:'#c4701a',borderWidth:1.5,borderDash:[5,3],pointRadius:0}
+  ]},options:{responsive:true,plugins:{legend:{display:false},
+    tooltip:{backgroundColor:'#0a5757',padding:8,cornerRadius:8,titleFont:{family:'JetBrains Mono',size:10},bodyFont:{size:10}}},
+    scales:{y:{grid:{color:'rgba(0,0,0,0.05)'},ticks:{font:{size:9}}},x:{grid:{display:false},ticks:{font:{size:9},maxRotation:45}}}}});
+  const mx=Math.max(...dc.volT.filter(v=>v!=null));
+  document.getElementById('drBars').innerHTML=G.data.dates.map((dt,i)=>{
+    const v=dc.volT[i];if(!v)return'';
+    const pct=(v/mx*100).toFixed(1),bc=i===G.data.dates.length-1?'#0d6e6e':'rgba(13,110,110,0.4)';
+    return`<div class="dbi"><span class="dbi-l">${dt}</span><div class="dbi-bg"><div class="dbi-fill" style="width:${pct}%;background:${bc}"></div></div><span class="dbi-v">${v.toLocaleString('en-IN')}</span></div>`;
+  }).join('');
+  document.getElementById('drillPanel').classList.add('open');
+  document.getElementById('overlay').classList.add('show');
+}
+function closeDrill(){document.getElementById('drillPanel').classList.remove('open');document.getElementById('overlay').classList.remove('show');document.querySelectorAll('#tb tr').forEach(r=>r.classList.remove('sel'));}
+
+async function reloadData(){
+  document.querySelector('.refresh-btn').textContent='↻ Loading…';
+  try{const res=await fetch(CSV+'&t='+Date.now());if(!res.ok)throw new Error('HTTP '+res.status);
+    const txt=await res.text();if(txt.includes('<html')||txt.includes('signin'))throw new Error('Not public');
+    const rows=parseCSV(txt),data=parseSheet(rows);if(!data)throw new Error('Parse failed');
+    G.data=data;renderCharts();renderTable();S('hdrMeta',`${data.dates.length} days | ${data.dcS.length} DCs | Refreshed ${new Date().toLocaleTimeString()}`);}
+  catch(e){alert('Refresh failed: '+e.message);}
+  finally{document.querySelector('.refresh-btn').textContent='↻ Refresh';}
+}
+
+async function init(){
+  try{const res=await fetch(CSV);if(!res.ok)throw new Error('HTTP '+res.status);
+    const txt=await res.text();if(txt.includes('<html')||txt.includes('signin'))throw new Error('Not public');
+    const rows=parseCSV(txt),data=parseSheet(rows);if(!data)throw new Error('Parse failed');
+    document.getElementById('loader').classList.add('out');document.getElementById('dashboard').style.display='block';render(data);}
+  catch(e){document.getElementById('loader').classList.add('out');document.getElementById('errBox').style.display='block';console.error(e);}
+}
+init();
+</script>
+</body>
+</html>
